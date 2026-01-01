@@ -1,0 +1,98 @@
+Option Explicit
+
+Sub BuildCharts()
+
+    Dim wsData As Worksheet: Set wsData = ThisWorkbook.Worksheets("Análise_Exploratória_Quali")
+    
+    If Not wsData Is Nothing Then
+        If wsData.ChartObjects.Count > 0 Then wsData.ChartObjects.Delete
+    End If
+
+    
+    Dim wsMap As Worksheet: Set wsMap = ThisWorkbook.Worksheets("Var_Classification")
+    Dim loMap As ListObject: Set loMap = wsMap.ListObjects("Var_Classification")
+    Dim varList As New Collection
+    Dim row As ListRow
+    Dim targetRow As Long
+    
+    Dim criteria As Variant
+    
+     ' Column Mapping:
+        ' row.Range(1, 1) = Variable Name
+        ' row.Range(1, 2) = Quant x Quali (ql x qt)
+        ' row.Range(1, 3) = Hierarquizavel (h x nh)
+        ' row.Range(1, 4) = Discreta/Continua x Binaria/Não Binaria (c x d) x (bin x nbin)
+        
+    criteria = Array("ql", "", "") ' Add/remove values here
+    
+    targetRow = GetLowestRow(wsData) + 3
+    
+    With wsData
+        .Cells(targetRow, 1).Value = Join(criteria, ", ")
+        .Cells(targetRow, 1).Font.Italic = True
+    End With
+    
+    ' Check if the row meets all criteria in the array
+    For Each row In loMap.ListRows
+        Dim match As Boolean: match = True
+        Dim i As Long
+        For i = 0 To UBound(criteria)
+        If criteria(i) <> "" Then
+            If row.Range(1, i + 2).Value <> criteria(i) Then
+                match = False
+                Exit For
+            End If
+        End If
+        Next i
+        If match Then varList.Add row.Range(1, 1).Value
+    Next row
+    
+    
+    ' DEBUG: Print the count to the Immediate Window (Ctrl+G)
+    Debug.Print "Variables found: " & varList.Count
+    Dim varItem As Variant
+    For Each varItem In varList
+        Debug.Print "- " & varItem
+    Next varItem
+
+    Debug.Print "--- VARIABLE LIST END ---"
+
+
+' CALLER: Loops through all tables and places them in a 4-per-row grid
+
+
+    Dim loData As ListObject
+    Dim chartW As Double, chartH As Double
+    Dim startTop As Double, startLeft As Double
+    Dim idx As Long
+    
+    chartW = 420
+    chartH = 250
+    
+    ' Position charts below the absolute lowest table on the sheet
+    startTop = (GetLowestRow(wsData) * 15) + 60 ' 15 is approx height of a row
+    startLeft = 10
+    
+    idx = 0
+    
+    Dim varName As Variant
+    For Each varName In varList
+        For Each loData In wsData.ListObjects
+            If loData.Range.Cells(1, 1).Value = varName Then
+                Call Build_Quali_Chart(loData, _
+                    leftPos:=startLeft + ((idx Mod 4) * (chartW + 10)), _
+                    topPos:=startTop + ((idx \ 4) * (chartH + 10)), _
+                    chartW:=chartW, _
+                    chartH:=chartH)
+                idx = idx + 1
+                Exit For
+            End If
+        Next loData
+    Next varName
+    
+    
+    
+    
+End Sub
+
+
